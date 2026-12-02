@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>1.42 MB 手搓 3A 级网页 FPS：Saltline 技术全景交互解析</title>
+<style>
+  :root {
+    --bg: #080c12;
+    --bg-elev: #0f1621;
+    --bg-card: #131c2a;
+    --border: #1f2d42;
+    --border-hi: #2e4566;
+    --text: #e6eef8;
+    --muted: #8ea3be;
+    --cyan: #38bdf8;
+    --teal: #2dd4bf;
+    --amber: #f59e0b;
+    --rose: #fb7185;
+    --violet: #a78bfa;
+    --emerald: #34d399;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: radial-gradient(1200px 600px at 15% -10%, rgba(56,189,248,0.12), transparent 60%),
+                radial-gradient(900px 500px at 85% 0%, rgba(245,158,11,0.08), transparent 55%),
+                var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.65;
+    overflow-x: hidden;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Top Nav */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: blur(14px);
+    background: rgba(8, 12, 18, 0.82);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1180px; margin: 0 auto; padding: 12px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.3px;
+  }
+  .brand-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--cyan); box-shadow: 0 0 12px var(--cyan);
+  }
+  .nav-links {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 13px;
+  }
+  .nav-links a { color: var(--muted); transition: color .15s; }
+  .nav-links a:hover { color: var(--text); text-decoration: none; }
+  .btn-play {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    background: linear-gradient(135deg, #0284c7, #0ea5e9);
+    color: #fff !important; border: 1px solid rgba(56,189,248,0.45);
+    box-shadow: 0 0 18px rgba(14,165,233,0.28);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .btn-play:hover { transform: translateY(-1px); box-shadow: 0 0 24px rgba(14,165,233,0.45); text-decoration: none; }
+
+  /* Container */
+  .container { max-width: 1180px; margin: 0 auto; padding: 0 20px 80px; }
+
+  /* Hero */
+  .hero {
+    padding: 56px 0 36px;
+    display: grid; grid-template-columns: 1.25fr 0.95fr; gap: 28px; align-items: center;
+  }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; padding: 36px 0 24px; } }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 12px; color: var(--cyan);
+    background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.28);
+    padding: 4px 10px; border-radius: 999px; margin-bottom: 14px;
+  }
+  .hero h1 {
+    font-size: clamp(28px, 4vw, 44px); line-height: 1.18; font-weight: 800; letter-spacing: -0.5px;
+    margin-bottom: 14px;
+  }
+  .hero h1 span {
+    background: linear-gradient(90deg, var(--cyan), var(--teal), var(--amber));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .hero p { color: var(--muted); font-size: 15px; max-width: 580px; margin-bottom: 20px; }
+  .hero-stats {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+  }
+  .stat-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+  }
+  .stat-val { font-family: var(--mono); font-size: 24px; font-weight: 700; color: var(--text); }
+  .stat-val.cyan { color: var(--cyan); }
+  .stat-val.amber { color: var(--amber); }
+  .stat-val.teal { color: var(--teal); }
+  .stat-val.violet { color: var(--violet); }
+  .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Section */
+  section { margin-top: 44px; scroll-margin-top: 72px; }
+  .sec-head {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+    margin-bottom: 18px; flex-wrap: wrap;
+  }
+  .sec-num { font-family: var(--mono); font-size: 12px; color: var(--cyan); letter-spacing: 1px; text-transform: uppercase; }
+  .sec-head h2 { font-size: 24px; font-weight: 750; margin-top: 2px; }
+  .sec-desc { color: var(--muted); font-size: 14px; max-width: 680px; margin-top: 4px; }
+
+  /* Panel / Card */
+  .panel {
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: 14px; padding: 22px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 860px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  /* Stacked Bar Anatomy */
+  .bar-wrap {
+    height: 36px; border-radius: 10px; overflow: hidden; display: flex;
+    border: 1px solid var(--border-hi); background: #0a1019; margin: 14px 0 18px;
+  }
+  .bar-seg {
+    height: 100%; cursor: pointer; position: relative; transition: filter .15s, transform .15s;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; color: #06101a; overflow: hidden; white-space: nowrap;
+  }
+  .bar-seg:hover, .bar-seg.active { filter: brightness(1.18); }
+  .anatomy-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 860px) { .anatomy-grid { grid-template-columns: 1fr; } }
+  .mod-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+    cursor: pointer; transition: border-color .15s, transform .15s;
+  }
+  .mod-card:hover, .mod-card.active { border-color: var(--cyan); transform: translateY(-2px); }
+  .mod-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .mod-title { font-weight: 650; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+  .mod-size { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .mod-body { font-size: 12.5px; color: var(--muted); }
+
+  /* Comparison Toggle */
+  .compare-box {
+    margin-top: 16px; padding: 14px 16px; border-radius: 10px;
+    background: rgba(56,189,248,0.06); border: 1px dashed rgba(56,189,248,0.3);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    font-size: 13px;
+  }
+
+  /* Controls & Sliders */
+  .controls { display: flex; flex-direction: column; gap: 14px; }
+  .ctrl-row { display: flex; flex-direction: column; gap: 5px; }
+  .ctrl-label { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .ctrl-label strong { color: var(--text); font-family: var(--mono); font-weight: 600; }
+  input[type="range"] {
+    width: 100%; accent-color: var(--cyan); cursor: pointer;
+  }
+  .preset-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    background: var(--bg-card); color: var(--muted); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 8px; font-size: 12.5px; cursor: pointer; transition: all .15s;
+  }
+  .chip:hover { border-color: var(--border-hi); color: var(--text); }
+  .chip.active { background: rgba(56,189,248,0.16); color: var(--cyan); border-color: var(--cyan); }
+
+  /* Texture Canvases */
+  .tex-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 640px) { .tex-grid { grid-template-columns: 1fr; } }
+  .tex-box {
+    background: #060a10; border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center;
+  }
+  .tex-box canvas {
+    width: 100%; aspect-ratio: 1 / 1; border-radius: 6px; display: block; image-rendering: auto;
+  }
+  .tex-cap { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+  .tex-cap b { color: var(--text); display: block; font-size: 12.5px; }
+
+  /* Tone Mapping Preview */
+  .viewport-canvas {
+    width: 100%; height: 290px; border-radius: 10px; display: block;
+    border: 1px solid var(--border-hi); background: #05080d;
+  }
+
+  /* Shader Hooks Accordion */
+  .hook-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 16px; }
+  @media (max-width: 860px) { .hook-list { grid-template-columns: 1fr; } }
+  .hook-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+  }
+  .hook-key {
+    font-family: var(--mono); font-size: 12px; color: var(--amber);
+    background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.28);
+    display: inline-block; padding: 2px 8px; border-radius: 6px; margin-bottom: 8px;
+  }
+  .hook-card h4 { font-size: 14px; margin-bottom: 4px; }
+  .hook-card p { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+  pre.code {
+    background: #070b11; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; overflow-x: auto; font-family: var(--mono); font-size: 11.5px; color: #bae6fd; line-height: 1.5;
+  }
+
+  /* Draw Call Meter */
+  .meter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  @media (max-width: 640px) { .meter-row { grid-template-columns: 1fr; } }
+  .meter-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+  }
+  .meter-card h4 { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .meter-big { font-family: var(--mono); font-size: 26px; font-weight: 800; }
+  .meter-bar-bg { height: 8px; background: #0a1019; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .meter-bar-fill { height: 100%; border-radius: 99px; transition: width .2s; }
+
+  /* Audio Synth */
+  .synth-btns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (max-width: 640px) { .synth-btns { grid-template-columns: 1fr; } }
+  .synth-btn {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; text-align: left; cursor: pointer; color: var(--text);
+    transition: border-color .15s, transform .1s, background .15s;
+  }
+  .synth-btn:hover { border-color: var(--teal); background: #162234; }
+  .synth-btn:active { transform: scale(0.985); }
+  .synth-btn.playing { border-color: var(--teal); box-shadow: 0 0 18px rgba(45,212,191,0.22); }
+  .synth-btn .s-title { font-weight: 700; font-size: 14px; display: flex; justify-content: space-between; }
+  .synth-btn .s-desc { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .scope-canvas {
+    width: 100%; height: 150px; border-radius: 10px; background: #060a10;
+    border: 1px solid var(--border); display: block;
+  }
+  .audio-chain {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 12px;
+    font-family: var(--mono); font-size: 11.5px;
+  }
+  .node-pill {
+    padding: 4px 9px; border-radius: 6px; background: rgba(45,212,191,0.1);
+    border: 1px solid rgba(45,212,191,0.3); color: var(--teal);
+  }
+  .arrow { color: var(--muted); }
+
+  /* Pipeline */
+  .pipe-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  @media (max-width: 900px) { .pipe-steps { grid-template-columns: 1fr; } }
+  .pipe-step {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; cursor: pointer; transition: all .15s;
+  }
+  .pipe-step:hover, .pipe-step.active { border-color: var(--cyan); background: #162336; }
+  .pipe-idx { font-family: var(--mono); font-size: 11px; color: var(--cyan); }
+  .pipe-name { font-weight: 700; font-size: 13.5px; margin-top: 4px; }
+  .pipe-detail {
+    margin-top: 14px; background: var(--bg-card); border: 1px solid var(--border-hi);
+    border-radius: 10px; padding: 16px;
+  }
+  .tag-list { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .tag {
+    font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border-radius: 6px;
+    background: rgba(56,189,248,0.1); color: var(--cyan); border: 1px solid rgba(56,189,248,0.25);
+  }
+
+  footer {
+    margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    font-size: 13px; color: var(--muted);
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>Saltline · 1.42 MB 3A FPS 技术解剖</span>
+    </div>
+    <nav class="nav-links">
+      <a href="#anatomy">体积解剖</a>
+      <a href="#textures">程序化贴图</a>
+      <a href="#shaders">PBR & Shader</a>
+      <a href="#instancing">实例化建模</a>
+      <a href="#audio">Web Audio 合成</a>
+      <a href="#pipeline">渲染管线</a>
+      <a class="btn-play" href="./index.html" target="_blank">▶ 试玩原版游戏</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <!-- HERO -->
+  <section class="hero">
+    <div>
+      <div class="badge">SINGLE-FILE HTML · ZERO EXTERNAL ASSETS · WEBGL 2</div>
+      <h1>仅 <span>1.42 MB</span> 的单文件 HTML，<br />如何画出 3A 级雨夜 FPS？</h1>
+      <p>
+        这份可交互技术文档直接拆解了 <code>index.html</code>（<code>几猫国产3A大作_V1.html</code> / Saltline）的真实源码与渲染管线。
+        它没有一张 PNG 图片、没有一个 GLB 3D 模型、没有一段 MP3 音频——所有视觉、材质、几何体、光影与空间音效，全部在浏览器启动瞬间通过数学算法与 GPU Shader 实时生成。
+      </p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a class="btn-play" href="#textures">🧪 进入程序化贴图实验室</a>
+        <a class="chip" href="#audio" style="display:inline-flex;align-items:center;">🔊 试听纯代码合成枪声</a>
+      </div>
+    </div>
+    <div class="hero-stats">
+      <div class="stat-card">
+        <div class="stat-val cyan">1.42 MB</div>
+        <div class="stat-label">完整单文件体积（1,425,707 字节 / 6,214 行）</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val amber">0 KB</div>
+        <div class="stat-label">外部图片 / 3D 模型 / 音频资产（100% 程序化）</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val teal">6 组</div>
+        <div class="stat-label">自定义 <code>onBeforeCompile</code> PBR 着色器魔改</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val violet">19 批</div>
+        <div class="stat-label"><code>InstancedMesh</code> 实例化渲染 + 7 组 HDR RenderTarget</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 1. ANATOMY -->
+  <section id="anatomy">
+    <div class="sec-head">
+      <div>
+        <div class="sec-num">01 / BYTE ANATOMY</div>
+        <h2>1.42 MB 体积精准解剖</h2>
+        <p class="sec-desc">点击色块或卡片，查看单文件 <code>index.html</code> 中每一块字节到底花在了哪里。</p>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="bar-wrap" id="anatomyBar"></div>
+      <div class="anatomy-grid" id="anatomyCards"></div>
+      <div class="compare-box">
+        <div>
+          <strong>为什么传统 3D 网页游戏动辄 50–300 MB，而它只要 1.42 MB？</strong><br />
+          <span style="color:var(--muted)">传统游戏 95% 体积被 2K/4K 贴图、高模网格和音频文件占据；程序化生成把“存储像素和顶点”改成了“存储生成公式”，实现了 50×–200× 的极限压缩。</span>
+        </div>
+        <span class="tag">源码实测：Three.js 48.6% + 游戏与生成算法 49.2% + HUD 2.2%</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. PROCEDURAL TEXTURES -->
+  <section id="textures">
+    <div class="sec-head">
+      <div>
+        <div class="sec-num">02 / PROCEDURAL PBR TEXTURES</div>
+        <h2>零图片贴图实验室（CanvasTexture / DataTexture）</h2>
+        <p class="sec-desc">
+          源码中包含 <code>DataTexture × 9</code>、<code>CanvasTexture × 2</code>，实时计算反照率（Albedo）、法线（Normal）和粗糙度（Roughness）。拖动下方参数，体验用纯数学公式实时画出 3A 工业材质：
+        </p>
+      </div>
+    </div>
+    <div class="panel grid-2">
+      <div class="controls">
+        <div>
+          <div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">材质预设（还原游戏内港口场景）：</div>
+          <div class="preset-row" id="texPresets">
+            <button class="chip active" data-preset="container">集装箱波纹钢板</button>
+            <button class="chip" data-preset="apron">雨夜湿润柏油 (apron_wet)</button>
+            <button class="chip" data-preset="concrete">风化港口混凝土</button>
+          </div>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>锈蚀 / 污渍风化度 (Weathering)</span><strong id="vWeather">55%</strong></div>
+          <input type="range" id="rWeather" min="0" max="100" value="55" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>雨夜湿润度 (Wetness → 降低 Roughness)</span><strong id="vWet">65%</strong></div>
+          <input type="range" id="rWet" min="0" max="100" value="65" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>法线凹凸深度 (Normal Strength)</span><strong id="vNormal">70%</strong></div>
+          <input type="range" id="rNormal" min="10" max="100" value="70" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>高频噪点密度 (Noise Scale)</span><strong id="vScale">50%</strong></div>
+          <input type="range" id="rScale" min="15" max="100" value="50" />
+        </div>
+        <pre class="code">// 核心原理：用像素循环写入 Float/Uint8 数组
+const data = new Uint8Array(W * H * 4);
+// 1. 分形噪声 FBM + 波纹函数 -> Albedo & Height
+// 2. 对 Height 求 Sobel 梯度 (dx, dy) -> RGB NormalMap
+// 3. 积水掩码压低 Roughness -> 雨夜镜面反光！
+new THREE.DataTexture(data, W, H, THREE.RGBAFormat);</pre>
+      </div>
+      <div>
+        <div class="tex-grid">
+          <div class="tex-box">
+            <canvas id="cAlbedo" width="160" height="160"></canvas>
+            <div class="tex-cap"><b>Albedo Map</b>基础颜色 + 锈蚀污渍</div>
+          </div>
+          <div class="tex-box">
+            <canvas id="cNormal" width="160" height="160"></canvas>
+            <div class="tex-cap"><b>Normal Map</b>高度场梯度法线 (87处引用)</div>
+          </div>
+          <div class="tex-box">
+            <canvas id="cRough" width="160" height="160"></canvas>
+            <div class="tex-cap"><b>Roughness Map</b>暗=湿滑反光 / 亮=粗糙</div>
+          </div>
+        </div>
+        <div style="margin-top:12px; font-size:12.5px; color:var(--muted); background:var(--bg-card); border:1px solid var(--border); padding:12px; border-radius:10px;">
+          <strong style="color:var(--text)">为什么看起来像 3A？</strong> 人类视觉对“表面微结构反光”极度敏感。哪怕几何体只是一个简单长方体，只要叠上程序生成的 <b>NormalMap + RoughnessMap + 环境反射 (PMREMGenerator)</b>，灯光扫过时就会呈现出逼真的漆面、锈迹与雨夜水渍反光。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. PBR + SHADER + TONE MAPPING -->
+  <section id="shaders">
+    <div class="sec-head">
+      <div>
+        <div class="sec-num">03 / PBR, CUSTOM SHADERS & FILMIC POST-FX</div>
+        <h2>“3A 质感”灵魂：电影级光影 + 6 组 Shader 注入</h2>
+        <p class="sec-desc">
+          拖动下方滑块，实时对比普通 WebGL 渲染与 <b>ACESFilmic 色调映射 + 指数雨雾 (FogExp2) + 湿润地面反射 + HDR 辉光</b> 的视觉鸿沟。
+        </p>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="grid-2">
+        <div>
+          <canvas id="cLighting" class="viewport-canvas" width="560" height="290"></canvas>
+          <div style="display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:var(--muted);">
+            <span>实时模拟：雨夜集装箱码头 · 局部探照灯 + 湿润地面倒影</span>
+            <span id="tmBadge" style="color:var(--amber); font-family:var(--mono);">ACESFilmic ON</span>
+          </div>
+        </div>
+        <div class="controls">
+          <div class="preset-row">
+            <button class="chip active" id="btnAces">ACESFilmic 电影色调（原版）</button>
+            <button class="chip" id="btnLinear">Linear 普通线性输出（对比）</button>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>HDR 曝光度 (Exposure)</span><strong id="vExp">1.25</strong></div>
+            <input type="range" id="rExp" min="50" max="220" value="125" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>雨夜指数雾 (FogExp2 Density)</span><strong id="vFog">55%</strong></div>
+            <input type="range" id="rFog" min="0" max="100" value="55" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>HDR 泛光辉光 (Bloom Intensity)</span><strong id="vBloom">70%</strong></div>
+            <input type="range" id="rBloom" min="0" max="100" value="70" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>积水倒影强度 (apron_wet Specular)</span><strong id="vRefl">75%</strong></div>
+            <input type="range" id="rRefl" min="0" max="100" value="75" />
+          </div>
+        </div>
+      </div>
+
+      <h3 style="font-size:16px; margin-top:22px; margin-bottom:4px;">源码实测：6 组 <code>onBeforeCompile</code> 自定义着色器注入</h3>
+      <p style="font-size:13px; color:var(--muted);">不重写整个 PBR 光照模型，而是通过 Three.js 的 <code>onBeforeCompile</code> 精准替换 GLSL 片段，并用 <code>customProgramCacheKey</code> 复用 GPU 编译缓存：</p>
+      <div class="hook-list">
+        <div class="hook-card">
+          <span class="hook-key">saltline-apron-3</span>
+          <h4>雨夜湿润码头地面 (apron_wet)</h4>
+          <p>传入世界坐标 <code>vGWorld</code>，在片元着色器中按噪声动态切分“积水水洼”与“湿润柏油”，局部压低粗糙度产生路灯倒影。</p>
+          <pre class="code">vGWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+// 动态扰动 roughnessFactor 与法线实现水洼涟漪</pre>
+        </div>
+        <div class="hook-card">
+          <span class="hook-key">saltline-sea-1</span>
+          <h4>GPU 顶点海浪 (sea)</h4>
+          <p>在顶点着色器用 <code>uTime</code> 与多组正弦波叠加计算海面起伏，输出浪高 <code>vSAmp</code> 给片元着色器混合泡沫与深海暗色。</p>
+          <pre class="code">uniform float uTime; varying vec3 vGWorld; varying float vSAmp;</pre>
+        </div>
+        <div class="hook-card">
+          <span class="hook-key">saltline-gulls</span>
+          <h4>GPU 驱动海鸥群盘旋</h4>
+          <p>把每只海鸥的轨道参数塞进顶点属性 <code>aOrbit / aPar</code>，飞行轨迹与翅膀扇动完全在 GPU 顶点阶段算完，CPU 零每帧更新。</p>
+          <pre class="code">attribute vec4 aOrbit; attribute vec4 aPar; uniform float uTime;</pre>
+        </div>
+        <div class="hook-card">
+          <span class="hook-key">saltline-blink</span>
+          <h4>全场警告灯 / 指示灯闪烁</h4>
+          <p>用顶点属性 <code>attribute vec3 blink</code> 驱动片元亮度脉冲 <code>diffuseColor.rgb *= vBlink</code>，上百盏灯合并成单次绘制。</p>
+          <pre class="code">diffuseColor.rgb *= vBlink; // 零 CPU 循环，单次 Draw Call</pre>
+        </div>
+        <div class="hook-card">
+          <span class="hook-key">pac9-detail-*</span>
+          <h4>第一人称武器 (PAC-9) 微表面与雨滴</h4>
+          <p>给近景枪械注入 <code>uKind</code> 与 <code>uRain</code>，在特写视角下叠加金属拉丝微纹理与雨滴滑落高光，避免近看穿帮。</p>
+          <pre class="code">t.uniforms.uKind = {value: e}; t.uniforms.uRain = Wv;</pre>
+        </div>
+        <div class="hook-card">
+          <span class="hook-key">sl2|tint+flags</span>
+          <h4>世界建筑三平面 / 风化通用材质</h4>
+          <p>按贴图标志位（tint / triplanar / fog / alphaCut）生成缓存键，给集装箱、墙体自动叠加底部水渍与风化渐变。</p>
+          <pre class="code">customProgramCacheKey = () => "sl2|"+D.tint+(G?"t":"")+(j?"f":"")</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. INSTANCING & GEOMETRY -->
+  <section id="instancing">
+    <div class="sec-head">
+      <div>
+        <div class="sec-num">04 / PROCEDURAL GEOMETRY & INSTANCING</div>
+        <h2>零外部模型：基础几何体拼装 + <code>InstancedMesh</code> 性能魔法</h2>
+        <p class="sec-desc">
+          游戏仅用 <code>Box / Cylinder / Cone / Extrude / Lathe / Tube</code> 与 39 处自定义 <code>BufferGeometry</code> 拼装出整个港口、无人机、机器狗与枪械；并通过 19 组 <code>InstancedMesh</code> 把成百上千个重复物件压成极少数 Draw Call。
+        </p>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ctrl-row">
+        <div class="ctrl-label">
+          <span>场景重复物件数量（集装箱 / 栏杆 / 路灯 / 雨丝 / 海鸥）</span>
+          <strong id="vObjCount">600 个物件</strong>
+        </div>
+        <input type="range" id="rObjCount" min="20" max="2000" step="20" value="600" />
+      </div>
+      <div class="meter-row">
+        <div class="meter-card">
+          <h4>传统逐个 Mesh 渲染（无实例化）</h4>
+          <div class="meter-big" id="dcNaive" style="color:var(--rose)">600 Draw Calls</div>
+          <div style="font-size:12.5px; color:var(--muted); margin-top:4px;" id="fpsNaive">预估帧率：~28 FPS（CPU 提交瓶颈）</div>
+          <div class="meter-bar-bg"><div class="meter-bar-fill" id="barNaive" style="width:70%; background:var(--rose);"></div></div>
+        </div>
+        <div class="meter-card">
+          <h4>Saltline 方案：19 组 <code>InstancedMesh</code> 批处理</h4>
+          <div class="meter-big" id="dcInst" style="color:var(--emerald)">19 Draw Calls</div>
+          <div style="font-size:12.5px; color:var(--muted); margin-top:4px;" id="fpsInst">预估帧率：60+ FPS（GPU 一次批量绘制）</div>
+          <div class="meter-bar-bg"><div class="meter-bar-fill" id="barInst" style="width:12%; background:var(--emerald);"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. WEB AUDIO SYNTH -->
+  <section id="audio">
+    <div class="sec-head">
+      <div>
+        <div class="sec-num">05 / ZERO-MP3 PROCEDURAL AUDIO</div>
+        <h2>零音频文件：Web Audio API 实时声音合成器</h2>
+        <p class="sec-desc">
+          源码里没有一个 MP3/WAV，而是通过 <code>AudioContext</code> 实时合成 PCM 缓冲，并串联 3D 空间定位（<code>PannerNode</code>）、港口混响（<code>ConvolverNode</code>）、过载失真（<code>WaveShaperNode</code>）与母带压缩（<code>DynamicsCompressorNode</code>）。点击下方按钮现场试听纯代码合成音效：
+        </p>
+      </div>
+    </div>
+    <div class="panel grid-2">
+      <div class="synth-btns">
+        <button class="synth-btn" id="sndShot">
+          <div class="s-title"><span>🔫 PAC-9 枪声</span><span style="color:var(--cyan);font-family:var(--mono);font-size:12px;">PLAY</span></div>
+          <div class="s-desc">白噪声爆发 + 160Hz→42Hz 低频下潜 + WaveShaper 饱和 + 港口混响</div>
+        </button>
+        <button class="synth-btn" id="sndRain">
+          <div class="s-title"><span>🌧️ 雨夜码头环境音</span><span style="color:var(--teal);font-family:var(--mono);font-size:12px;">TOGGLE</span></div>
+          <div class="s-desc">滤波噪声雨幕 + 随机高频雨滴颗粒（持续循环）</div>
+        </button>
+        <button class="synth-btn" id="sndDrone">
+          <div class="s-title"><span>🛸 无人机 (Gull) 悬停</span><span style="color:var(--amber);font-family:var(--mono);font-size:12px;">PLAY</span></div>
+          <div class="s-desc">双失谐锯齿波 + LFO 旋翼调制 + 带通滤波</div>
+        </button>
+        <button class="synth-btn" id="sndRelay">
+          <div class="s-title"><span>⚡ 切断中继站脉冲</span><span style="color:var(--violet);font-family:var(--mono);font-size:12px;">PLAY</span></div>
+          <div class="s-desc">指数频率下坠 + 共振低通滤波 + 尾音混响</div>
+        </button>
+      </div>
+      <div>
+        <canvas id="cScope" class="scope-canvas" width="520" height="150"></canvas>
+        <div class="audio-chain">
+          <span class="node-pill">BufferSource / Osc</span><span class="arrow">→</span>
+          <span class="node-pill">BiquadFilter</span><span class="arrow">→</span>
+          <span class="node-pill">WaveShaper</span><span class="arrow">→</span>
+          <span class="node-pill">Panner (3D)</span><span class="arrow">→</span>
+          <span class="node-pill">Convolver 混响</span><span class="arrow">→</span>
+          <span class="node-pill">DynamicsCompressor</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. RENDER PIPELINE -->
+  <section id="pipeline">
+    <div class="sec-head">
+      <div>
+        <div class="sec-num">06 / END-TO-END RENDER PIPELINE</div>
+        <h2>每一帧的完整渲染管线</h2>
+        <p class="sec-desc">点击下方任意阶段，查看该阶段的技术细节与对应的 Three.js / WebGL 2 核心 API。</p>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="pipe-steps" id="pipeSteps"></div>
+      <div class="pipe-detail" id="pipeDetail"></div>
+    </div>
+  </section>
+
+  <footer>
+    <div>基于 <code>index.html</code>（Saltline / 几猫国产3A大作 V1）真实源码分析生成 · 100% 本地自包含交互文档</div>
+    <div>
+      <a href="./index.html" target="_blank">在线试玩游戏</a> ·
+      <a href="https://github.com/yongnianliu/jimao-3a-game" target="_blank">GitHub 仓库</a>
+    </div>
+  </footer>
+</main>
+
+<script>
+/* ================= 1. BYTE ANATOMY ================= */
+const anatomyData = [
+  {
+    id: 'three', name: 'Three.js WebGL2 内核', bytes: 693295, color: '#38bdf8',
+    desc: '完整打包内联的 Three.js 渲染引擎与内置 GLSL 着色器库（占 48.6%），免去任何 CDN 依赖，双击离线即玩。'
+  },
+  {
+    id: 'post_mat', name: 'HDR 后期 + 程序化贴图/材质', bytes: 325172, color: '#f59e0b',
+    desc: '7 组 WebGLRenderTarget、HalfFloatType HDR 帧缓冲、泛光/辉光后期、PMREM 环境反射及 DataTexture/CanvasTexture 程序化贴图生成。'
+  },
+  {
+    id: 'world', name: '场景建模 + GPU 动画 + 物理', bytes: 179638, color: '#2dd4bf',
+    desc: '雨夜集装箱港口布局、39 处自定义 BufferGeometry、19 组 InstancedMesh 批处理、apron_wet 湿润地面、海浪与海鸥 GPU 动画。'
+  },
+  {
+    id: 'gameplay', name: '武器(PAC-9) + 敌人 AI + 玩法', bytes: 117574, color: '#a78bfa',
+    desc: '第一人称枪械动画与微表面着色器、无人机(Gull)/机器狗(Hound)巡逻追击 AI、中继站任务、射击弹道与关卡流程。'
+  },
+  {
+    id: 'audio', name: 'Web Audio 3D 音频合成引擎', bytes: 77963, color: '#34d399',
+    desc: '零外部音频文件：实时合成枪声/雨声/机械音 PCM，结合 3D Panner、Convolver 脉冲混响、WaveShaper 饱和失真与压缩器。'
+  },
+  {
+    id: 'hud', name: 'HTML + CSS HUD / 菜单 / 字幕', bytes: 32065, color: '#fb7185',
+    desc: '轻量 DOM 覆盖层：准星、弹药与血量状态、无线电字幕、设置面板以及移动端虚拟摇杆触控界面。'
+  }
+];
+const totalBytes = anatomyData.reduce((s, d) => s + d.bytes, 0);
+const barEl = document.getElementById('anatomyBar');
+const cardsEl = document.getElementById('anatomyCards');
+
+function renderAnatomy(activeId) {
+  barEl.innerHTML = '';
+  cardsEl.innerHTML = '';
+  anatomyData.forEach(item => {
+    const pct = (item.bytes / totalBytes * 100);
+    const seg = document.createElement('div');
+    seg.className = 'bar-seg' + (activeId === item.id ? ' active' : '');
+    seg.style.width = pct + '%';
+    seg.style.background = item.color;
+    seg.title = `${item.name}: ${(item.bytes/1024).toFixed(1)} KB (${pct.toFixed(1)}%)`;
+    if (pct > 9) seg.textContent = pct.toFixed(0) + '%';
+    seg.onclick = () => renderAnatomy(item.id);
+    barEl.appendChild(seg);
+
+    const card = document.createElement('div');
+    card.className = 'mod-card' + (activeId === item.id ? ' active' : '');
+    card.onclick = () => renderAnatomy(item.id);
+    card.innerHTML = `
+      <div class="mod-head">
+        <div class="mod-title"><span class="dot" style="background:${item.color}"></span>${item.name}</div>
+        <div class="mod-size">${(item.bytes/1024).toFixed(1)} KB (${pct.toFixed(1)}%)</div>
+      </div>
+      <div class="mod-body">${item.desc}</div>
+    `;
+    cardsEl.appendChild(card);
+  });
+}
+renderAnatomy('post_mat');
+
+/* ================= 2. PROCEDURAL PBR TEXTURE LAB ================= */
+let currentPreset = 'container';
+const rWeather = document.getElementById('rWeather');
+const rWet = document.getElementById('rWet');
+const rNormal = document.getElementById('rNormal');
+const rScale = document.getElementById('rScale');
+
+function hash2(x, y) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+function smoothNoise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy), b = hash2(ix + 1, iy);
+  const c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function fbm(x, y) {
+  let v = 0, amp = 0.5;
+  for (let i = 0; i < 4; i++) {
+    v += amp * smoothNoise(x, y);
+    x *= 2.03; y *= 2.01; amp *= 0.5;
+  }
+  return v;
+}
+
+function generateTextures() {
+  const weather = rWeather.value / 100;
+  const wet = rWet.value / 100;
+  const normStr = rNormal.value / 100;
+  const scale = 3 + (rScale.value / 100) * 14;
+
+  document.getElementById('vWeather').textContent = rWeather.value + '%';
+  document.getElementById('vWet').textContent = rWet.value + '%';
+  document.getElementById('vNormal').textContent = rNormal.value + '%';
+  document.getElementById('vScale').textContent = rScale.value + '%';
+
+  const W = 160, H = 160;
+  const ctxA = document.getElementById('cAlbedo').getContext('2d');
+  const ctxN = document.getElementById('cNormal').getContext('2d');
+  const ctxR = document.getElementById('cRough').getContext('2d');
+  const imgA = ctxA.createImageData(W, H);
+  const imgN = ctxN.createImageData(W, H);
+  const imgR = ctxR.createImageData(W, H);
+  const heights = new Float32Array(W * H);
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const u = x / W, v = y / H;
+      const n1 = fbm(u * scale, v * scale);
+      const n2 = fbm(u * scale * 2.4 + 13.7, v * scale * 2.4 + 5.2);
+      const puddleMask = fbm(u * 4.2 + 2.1, v * 4.2 + 7.8);
+      const isPuddle = puddleMask < wet * 0.72;
+
+      let r, g, b, h, rough;
+      if (currentPreset === 'container') {
+        const rib = Math.sin(u * Math.PI * 16) * 0.5 + 0.5;
+        const rust = Math.max(0, (n1 - (0.72 - weather * 0.45)) * 2.8);
+        r = 36 + rib * 24 + rust * 125;
+        g = 72 + rib * 34 + rust * 45;
+        b = 104 + rib * 36 - rust * 55;
+        h = rib * 0.65 + n2 * 0.25 + rust * 0.15;
+        rough = 0.42 + rust * 0.45 - wet * 0.28;
+      } else if (currentPreset === 'apron') {
+        const grain = n2 * 0.35 + n1 * 0.65;
+        const darkWet = isPuddle ? 0.52 : (1 - wet * 0.28);
+        r = (48 + grain * 36 - weather * 12) * darkWet;
+        g = (52 + grain * 36 - weather * 10) * darkWet;
+        b = (58 + grain * 40) * darkWet;
+        // subtle yellow port lane stripe
+        if (Math.abs(u - 0.5) < 0.045 && (v * 6) % 1 < 0.65) {
+          r = 195 * (1 - weather * 0.35) * darkWet;
+          g = 148 * (1 - weather * 0.35) * darkWet;
+          b = 40 * darkWet;
+        }
+        h = isPuddle ? 0.12 : (grain * 0.7 + (n1 > 0.65 ? 0.2 : 0));
+        rough = isPuddle ? 0.06 : (0.78 - wet * 0.35 + weather * 0.12);
+      } else {
+        const seam = (x % 80 < 2 || y % 80 < 2) ? -0.35 : 0;
+        const stain = Math.max(0, (v * 0.7 + n1 * 0.5 - (0.85 - weather * 0.5)));
+        r = 108 + n1 * 38 - stain * 48 + seam * 50;
+        g = 112 + n1 * 36 - stain * 44 + seam * 50;
+        b = 116 + n1 * 34 - stain * 38 + seam * 50;
+        h = 0.5 + n2 * 0.35 + seam;
+        rough = 0.85 - wet * 0.45 - (isPuddle ? 0.25 : 0);
+      }
+
+      heights[y * W + x] = h;
+      const idx = (y * W + x) * 4;
+      imgA.data[idx] = Math.max(0, Math.min(255, r));
+      imgA.data[idx + 1] = Math.max(0, Math.min(255, g));
+      imgA.data[idx + 2] = Math.max(0, Math.min(255, b));
+      imgA.data[idx + 3] = 255;
+
+      const rv = Math.max(0, Math.min(255, rough * 255));
+      imgR.data[idx] = imgR.data[idx + 1] = imgR.data[idx + 2] = rv;
+      imgR.data[idx + 3] = 255;
+    }
+  }
+
+  // Sobel normal map from height field
+  const str = normStr * 6.5;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const xm = (x - 1 + W) % W, xp = (x + 1) % W;
+      const ym = (y - 1 + H) % H, yp = (y + 1) % H;
+      const dx = (heights[y * W + xp] - heights[y * W + xm]) * str;
+      const dy = (heights[yp * W + x] - heights[ym * W + x]) * str;
+      const dz = 1.0;
+      const len = Math.hypot(dx, dy, dz);
+      const idx = (y * W + x) * 4;
+      imgN.data[idx] = ((-dx / len) * 0.5 + 0.5) * 255;
+      imgN.data[idx + 1] = ((-dy / len) * 0.5 + 0.5) * 255;
+      imgN.data[idx + 2] = ((dz / len) * 0.5 + 0.5) * 255;
+      imgN.data[idx + 3] = 255;
+    }
+  }
+  ctxA.putImageData(imgA, 0, 0);
+  ctxN.putImageData(imgN, 0, 0);
+  ctxR.putImageData(imgR, 0, 0);
+}
+
+document.querySelectorAll('#texPresets .chip').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#texPresets .chip').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentPreset = btn.dataset.preset;
+    generateTextures();
+  };
+});
+[rWeather, rWet, rNormal, rScale].forEach(el => el.oninput = generateTextures);
+generateTextures();
+
+/* ================= 3. ACES FILMIC + FOG + BLOOM PREVIEW ================= */
+let useACES = true;
+const rExp = document.getElementById('rExp');
+const rFog = document.getElementById('rFog');
+const rBloom = document.getElementById('rBloom');
+const rRefl = document.getElementById('rRefl');
+
+function acesToneMap(x) {
+  const a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+  return Math.max(0, Math.min(1, (x * (a * x + b)) / (x * (c * x + d) + e)));
+}
+
+function renderLightingScene(t = 0) {
+  const c = document.getElementById('cLighting');
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  const exp = rExp.value / 100;
+  const fog = rFog.value / 100;
+  const bloom = rBloom.value / 100;
+  const refl = rRefl.value / 100;
+
+  document.getElementById('vExp').textContent = exp.toFixed(2);
+  document.getElementById('vFog').textContent = rFog.value + '%';
+  document.getElementById('vBloom').textContent = rBloom.value + '%';
+  document.getElementById('vRefl').textContent = rRefl.value + '%';
+  document.getElementById('tmBadge').textContent = useACES ? 'ACESFilmic ON' : 'Linear (No ACES)';
+
+  const mapC = (r, g, b) => {
+    let rr = r * exp, gg = g * exp, bb = b * exp;
+    if (useACES) {
+      rr = acesToneMap(rr); gg = acesToneMap(gg); bb = acesToneMap(bb);
+    } else {
+      rr = Math.min(1, rr); gg = Math.min(1, gg); bb = Math.min(1, bb);
+    }
+    return `rgb(${Math.round(Math.pow(rr, 1/2.2)*255)},${Math.round(Math.pow(gg, 1/2.2)*255)},${Math.round(Math.pow(bb, 1/2.2)*255)})`;
+  };
+
+  // Sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.62);
+  sky.addColorStop(0, mapC(0.012, 0.024, 0.048));
+  sky.addColorStop(1, mapC(0.04 + fog * 0.09, 0.07 + fog * 0.12, 0.11 + fog * 0.15));
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H * 0.62);
+
+  // Wet apron ground
+  const gnd = ctx.createLinearGradient(0, H * 0.62, 0, H);
+  gnd.addColorStop(0, mapC(0.03 + fog * 0.06, 0.05 + fog * 0.08, 0.08 + fog * 0.1));
+  gnd.addColorStop(1, mapC(0.015, 0.022, 0.032));
+  ctx.fillStyle = gnd;
+  ctx.fillRect(0, H * 0.62, W, H * 0.38);
+
+  // Containers silhouette
+  const boxes = [
+    { x: 40, y: 118, w: 120, h: 64, c: [0.05, 0.12, 0.19] },
+    { x: 175, y: 98, w: 145, h: 84, c: [0.14, 0.07, 0.05] },
+    { x: 350, y: 125, w: 165, h: 57, c: [0.04, 0.11, 0.14] },
+  ];
+  boxes.forEach(b => {
+    ctx.fillStyle = mapC(b.c[0] + fog * 0.04, b.c[1] + fog * 0.06, b.c[2] + fog * 0.08);
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = mapC(0.09, 0.16, 0.24);
+    for (let rx = b.x + 8; rx < b.x + b.w - 4; rx += 10) {
+      ctx.beginPath(); ctx.moveTo(rx, b.y + 3); ctx.lineTo(rx, b.y + b.h - 3); ctx.stroke();
+    }
+  });
+
+  // Port SpotLights + Volumetric Cone + Wet Ground Reflection
+  const lights = [
+    { x: 145, y: 66, col: [2.6, 1.45, 0.45], rad: 75 },
+    { x: 335, y: 74, col: [0.55, 1.9, 2.8], rad: 82 },
+    { x: 470, y: 82, col: [2.4, 0.45, 0.55], rad: 58 }
+  ];
+  lights.forEach((lt, idx) => {
+    const pulse = idx === 2 ? (0.65 + 0.35 * Math.sin(t * 0.006)) : 1;
+    const r = lt.col[0] * pulse, g = lt.col[1] * pulse, b = lt.col[2] * pulse;
+
+    // Volumetric fog cone
+    if (fog > 0.05) {
+      const cone = ctx.createRadialGradient(lt.x, lt.y, 2, lt.x, lt.y + 75, lt.rad * (0.9 + fog));
+      cone.addColorStop(0, `rgba(${Math.min(255, r*110)},${Math.min(255, g*110)},${Math.min(255, b*110)},${0.32 * fog})`);
+      cone.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = cone;
+      ctx.beginPath(); ctx.arc(lt.x, lt.y + 30, lt.rad * (0.9 + fog), 0, Math.PI * 2); ctx.fill();
+    }
+
+    // HDR Bloom halo
+    if (bloom > 0.02) {
+      const bl = ctx.createRadialGradient(lt.x, lt.y, 1, lt.x, lt.y, 14 + bloom * 52);
+      bl.addColorStop(0, mapC(r * 1.4, g * 1.4, b * 1.4));
+      bl.addColorStop(0.35, `rgba(${Math.min(255, r*130)},${Math.min(255, g*130)},${Math.min(255, b*130)},${0.45 * bloom})`);
+      bl.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = bl;
+      ctx.beginPath(); ctx.arc(lt.x, lt.y, 14 + bloom * 52, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Lamp core
+    ctx.fillStyle = mapC(r * 2.2, g * 2.2, b * 2.2);
+    ctx.beginPath(); ctx.arc(lt.x, lt.y, 4.5, 0, Math.PI * 2); ctx.fill();
+
+    // Wet puddle stretched reflection on apron_wet
+    if (refl > 0.02) {
+      for (let s = 0; s < 14; s++) {
+        const ry = H * 0.64 + s * 7.2;
+        const spread = 12 + s * 2.6;
+        const wob = Math.sin(t * 0.004 + s * 1.1 + idx) * 4;
+        ctx.fillStyle = `rgba(${Math.min(255, r*125)},${Math.min(255, g*125)},${Math.min(255, b*125)},${(0.34 - s * 0.02) * refl})`;
+        ctx.fillRect(lt.x - spread / 2 + wob, ry, spread, 3.2);
+      }
+    }
+  });
+
+  // Rain streaks
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.22)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 48; i++) {
+    const rx = ((i * 73 + t * 0.08) % W);
+    const ry = ((i * 59 + t * 0.55) % H);
+    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 13); ctx.stroke();
+  }
+}
+
+document.getElementById('btnAces').onclick = () => {
+  useACES = true;
+  document.getElementById('btnAces').classList.add('active');
+  document.getElementById('btnLinear').classList.remove('active');
+};
+document.getElementById('btnLinear').onclick = () => {
+  useACES = false;
+  document.getElementById('btnLinear').classList.add('active');
+  document.getElementById('btnAces').classList.remove('active');
+};
+function animLoop(ts) {
+  renderLightingScene(ts);
+  requestAnimationFrame(animLoop);
+}
+requestAnimationFrame(animLoop);
+
+/* ================= 4. INSTANCED MESH SIMULATOR ================= */
+const rObj = document.getElementById('rObjCount');
+function updateDrawCalls() {
+  const n = Number(rObj.value);
+  document.getElementById('vObjCount').textContent = n + ' 个物件';
+  document.getElementById('dcNaive').textContent = n + ' Draw Calls';
+  const naiveFps = Math.max(8, Math.round(60 * (220 / Math.max(220, n))));
+  document.getElementById('fpsNaive').textContent = `预估帧率：~${naiveFps} FPS（每帧 CPU 提交 ${n} 次绘制指令）`;
+  document.getElementById('barNaive').style.width = Math.min(100, n / 20) + '%';
+
+  const batches = Math.min(19, Math.max(4, Math.ceil(n / 60)));
+  document.getElementById('dcInst').textContent = batches + ' Draw Calls';
+  document.getElementById('fpsInst').textContent = `预估帧率：60 FPS 满帧（Draw Call 暴降 ${Math.round((1 - batches / n) * 100)}%）`;
+  document.getElementById('barInst').style.width = Math.max(3, batches / 20 * 10) + '%';
+}
+rObj.oninput = updateDrawCalls;
+updateDrawCalls();
+
+/* ================= 5. WEB AUDIO LIVE SYNTH ================= */
+let audioCtx = null, analyser = null, rainNodes = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    const comp = audioCtx.createDynamicsCompressor();
+    analyser.connect(comp);
+    comp.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function makeReverb(ctx, dur = 1.1) {
+  const len = ctx.sampleRate * dur;
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+  }
+  const conv = ctx.createConvolver();
+  conv.buffer = buf;
+  return conv;
+}
+
+function makeDistortion(ctx, amount = 28) {
+  const ws = ctx.createWaveShaper();
+  const curve = new Float32Array(256);
+  for (let i = 0; i < 256; i++) {
+    const x = (i * 2) / 256 - 1;
+    curve[i] = ((3 + amount) * x * 20 * (Math.PI / 180)) / (Math.PI + amount * Math.abs(x));
+  }
+  ws.curve = curve;
+  return ws;
+}
+
+document.getElementById('sndShot').onclick = () => {
+  ensureAudio();
+  const now = audioCtx.currentTime;
+  // White noise crack
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.22, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.04));
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.setValueAtTime(1400, now); bp.Q.value = 0.7;
+  const ws = makeDistortion(audioCtx, 35);
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.75, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+  // Low punch oscillator
+  const osc = audioCtx.createOscillator();
+  const og = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(175, now);
+  osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+  og.gain.setValueAtTime(0.85, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+  const rev = makeReverb(audioCtx, 0.9);
+  const revG = audioCtx.createGain(); revG.gain.value = 0.28;
+
+  src.connect(bp); bp.connect(ws); ws.connect(g);
+  g.connect(analyser); g.connect(rev); rev.connect(revG); revG.connect(analyser);
+  osc.connect(og); og.connect(analyser);
+
+  src.start(now); osc.start(now); osc.stop(now + 0.14);
+};
+
+document.getElementById('sndRain').onclick = (e) => {
+  ensureAudio();
+  const btn = e.currentTarget;
+  if (rainNodes) {
+    rainNodes.src.stop();
+    rainNodes = null;
+    btn.classList.remove('playing');
+    return;
+  }
+  const len = audioCtx.sampleRate * 2;
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    last = (last + 0.04 * w) / 1.04;
+    d[i] = last * 3.2 + (Math.random() < 0.0015 ? (Math.random() - 0.5) * 0.9 : 0);
+  }
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf; src.loop = true;
+  const filt = audioCtx.createBiquadFilter();
+  filt.type = 'bandpass'; filt.frequency.value = 1100; filt.Q.value = 0.55;
+  const g = audioCtx.createGain(); g.gain.value = 0.35;
+  src.connect(filt); filt.connect(g); g.connect(analyser);
+  src.start();
+  rainNodes = { src, g };
+  btn.classList.add('playing');
+};
+
+document.getElementById('sndDrone').onclick = () => {
+  ensureAudio();
+  const now = audioCtx.currentTime;
+  const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), lfo = audioCtx.createOscillator();
+  const lfoG = audioCtx.createGain(), filt = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+  o1.type = 'sawtooth'; o2.type = 'triangle';
+  o1.frequency.setValueAtTime(112, now); o2.frequency.setValueAtTime(116.5, now);
+  lfo.frequency.value = 14; lfoG.gain.value = 18;
+  lfo.connect(lfoG); lfoG.connect(o1.frequency);
+  filt.type = 'bandpass'; filt.frequency.value = 340; filt.Q.value = 2.5;
+  g.gain.setValueAtTime(0.001, now);
+  g.gain.linearRampToValueAtTime(0.35, now + 0.15);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+  o1.connect(filt); o2.connect(filt); filt.connect(g); g.connect(analyser);
+  o1.start(now); o2.start(now); lfo.start(now);
+  o1.stop(now + 1.25); o2.stop(now + 1.25); lfo.stop(now + 1.25);
+};
+
+document.getElementById('sndRelay').onclick = () => {
+  ensureAudio();
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator(), filt = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(760, now);
+  osc.frequency.exponentialRampToValueAtTime(55, now + 0.85);
+  filt.type = 'lowpass'; filt.frequency.setValueAtTime(2400, now);
+  filt.frequency.exponentialRampToValueAtTime(180, now + 0.85); filt.Q.value = 6;
+  g.gain.setValueAtTime(0.42, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+  osc.connect(filt); filt.connect(g); g.connect(analyser);
+  osc.start(now); osc.stop(now + 0.92);
+};
+
+// Oscilloscope visualizer
+function drawScope() {
+  const c = document.getElementById('cScope');
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  ctx.fillStyle = '#060a10';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(45,212,191,0.12)';
+  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
+
+  if (analyser) {
+    const arr = new Uint8Array(analyser.fftSize);
+    analyser.getByteTimeDomainData(arr);
+    ctx.strokeStyle = '#2dd4bf';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < arr.length; i++) {
+      const x = (i / arr.length) * W;
+      const y = (arr[i] / 255) * H;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '12px ui-monospace, monospace';
+    ctx.fillText('点击左侧任意音效按钮，实时观察 Web Audio 合成波形', 16, H / 2 + 4);
+  }
+  requestAnimationFrame(drawScope);
+}
+drawScope();
+
+/* ================= 6. INTERACTIVE PIPELINE ================= */
+const pipeData = [
+  {
+    step: 'STAGE 01', name: '启动期程序化生成',
+    desc: '页面加载后 1 秒内，用数学函数生成全部 PBR 贴图（DataTexture / CanvasTexture）、PMREM 环境光贴图、港口几何体与 19 组 InstancedMesh，以及脉冲混响缓冲。',
+    tags: ['DataTexture ×9', 'CanvasTexture ×2', 'PMREMGenerator', 'BufferGeometry ×39']
+  },
+  {
+    step: 'STAGE 02', name: 'PCF 软阴影 Pass',
+    desc: '先从主光源与关键探照灯视角渲染深度图，开启 PCFSoftShadowMap 过滤锯齿，让集装箱、起重机和敌人投下柔和的雨夜轮廓阴影。',
+    tags: ['PCFSoftShadowMap', 'DirectionalLight', 'SpotLight ×52']
+  },
+  {
+    step: 'STAGE 03', name: 'PBR + 自定义 Shader 主渲染',
+    desc: '渲染进 HalfFloatType HDR 帧缓冲：MeshStandardMaterial/PhysicalMaterial 结合 6 组 onBeforeCompile 着色器，一次性完成湿润水洼、海浪、武器微表面、海鸥盘旋与警示灯闪烁。',
+    tags: ['WebGL 2 / GLSL 300 es', 'HalfFloatType', 'onBeforeCompile ×6', 'FogExp2']
+  },
+  {
+    step: 'STAGE 04', name: 'HDR 泛光 + ACES 电影色调',
+    desc: '借助 7 组 WebGLRenderTarget 提取超过 1.0 亮度的高光区域进行多级降采样模糊（Bloom），最后通过 ACESFilmicToneMapping 压回 sRGB 屏幕色域。',
+    tags: ['WebGLRenderTarget ×7', 'ACESFilmicToneMapping', 'SRGBColorSpace', 'HDR Bloom']
+  },
+  {
+    step: 'STAGE 05', name: 'HUD 叠加 + 3D 空间音效',
+    desc: '纯 CSS/DOM 渲染准星、任务提示、无线电字幕和移动端虚拟摇杆；同时根据玩家摄像机朝向实时更新 Web Audio PannerNode 的 3D 听觉方位。',
+    tags: ['PointerLock API', 'DOM HUD (32 KB)', 'AudioContext', 'HRTF Panner']
+  }
+];
+const pipeStepsEl = document.getElementById('pipeSteps');
+const pipeDetailEl = document.getElementById('pipeDetail');
+
+function renderPipe(idx) {
+  pipeStepsEl.innerHTML = '';
+  pipeData.forEach((p, i) => {
+    const el = document.createElement('div');
+    el.className = 'pipe-step' + (i === idx ? ' active' : '');
+    el.onclick = () => renderPipe(i);
+    el.innerHTML = `<div class="pipe-idx">${p.step}</div><div class="pipe-name">${p.name}</div>`;
+    pipeStepsEl.appendChild(el);
+  });
+  const cur = pipeData[idx];
+  pipeDetailEl.innerHTML = `
+    <div style="font-family:var(--mono);font-size:12px;color:var(--cyan);">${cur.step}</div>
+    <h3 style="font-size:17px;margin:4px 0 6px;">${cur.name}</h3>
+    <p style="font-size:13.5px;color:var(--muted);">${cur.desc}</p>
+    <div class="tag-list">${cur.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+  `;
+}
+renderPipe(2);
+</script>
+</body>
+</html>
